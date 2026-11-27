@@ -1,0 +1,117 @@
+---
+title: "8. PCA"
+author: "Tim Asprak APG"
+date: "2022-10-21"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+1. Menyiapkan data dengan input data di excel atau juga bisa langsung dari R
+```{r}
+library(readxl)
+Data <- read_excel("F:/APG_Praktikum/APG_Bu Sarni/Pertemuan 8/Data.xlsx")
+data_aku <- data.frame(Data$y1,Data$y2,Data$y3,Data$y4,Data$y5,Data$y6)
+head(data_aku,10)
+dim(Data)
+```
+## 2. Menghitung korelasi antar variabel
+```{r}
+round(cor(data_aku), digits = 3)
+```
+## 3. Menghitung eigen vector
+```{r}
+eigen(var(scale(data_aku)))
+```
+##4. Melakukan analisis komponen utama
+```{r}
+AKU <- princomp(data_aku, cor = T)
+summary(AKU,loadings = TRUE)
+#loadings(AKU)
+```
+```{r}
+## korelasi nilai KU dengan nilai variabel awal
+KU <- AKU$scores
+KU
+```
+```{r}
+cor(data_aku,KU)
+```
+## Soal 1
+```{r}
+library(readxl)
+Soal1 <- read_excel("F:/APG_Praktikum/APG_Bu Sarni/Pertemuan 8/Data.xlsx", 
+    sheet = "Soal1")
+head(Soal1, 10)
+```
+
+```{r}
+#cek matriks korelasi
+round(cor(Soal1), digits = 3)
+```
+```{r}
+#lihat eigen vektor basis korelasi dan kovarians
+eigen(cor(Soal1))
+eigen(cov(Soal1))
+```
+#Basis R
+```{r}
+R_aku <- princomp(Soal1, cor = T)
+summary(R_aku,loadings = TRUE)
+```
+```{r}
+#proporsi keragaman total data 
+prop_var = eigen(cor(Soal1))$values/5
+prop_var
+cumsum(prop_var)
+plot(prop_var,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+```
+
+#Basis matriks kovarians
+```{r}
+V_aku <- princomp(Soal1, cor = F)
+summary(V_aku,loadings = T)
+```
+```{r}
+prop_var = eigen(cov(Soal1))$values/sum(eigen(cov(Soal1))$values)
+plot(prop_var,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+```
+
+##Soal 2
+```{r}
+library(readxl)
+Soal2 <- read_excel("F:/APG_Praktikum/APG_Bu Sarni/Pertemuan 8/Data.xlsx", 
+    sheet = "Soal2")
+Laki <-data.frame(Soal2$y1L,Soal2$y2L,Soal2$y3L,Soal2$y4L)
+Perempuan <- data.frame(Soal2$y1P,Soal2$y2P,Soal2$y3P,Soal2$y4P)
+```
+
+##Perempuan
+```{r}
+#Matriks korelasi
+round(cor(Perempuan), digits = 3)
+```
+```{r}
+#Basis matriks kovarians untuk perempuan
+Pr <- princomp(Perempuan, cor = F)
+summary(Pr,loadings = TRUE)
+prop_pr = eigen(cov(Perempuan))$values/sum(eigen(cov(Perempuan))$values)
+plot(prop_pr,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+```
+
+## Laki-laki
+```{r}
+#Matriks korelasi
+round(cor(Laki), digits = 3)
+```
+
+```{r}
+#Basis matriks korelasi untuk laki-laki
+Lk <- princomp(Laki, cor = F)
+summary(Lk,loadings = TRUE)
+prop_lk = eigen(cov(Laki))$values/sum(eigen(cov(Laki))$values)
+plot(prop_lk,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+```
+

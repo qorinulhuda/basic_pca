@@ -1,0 +1,422 @@
+---
+title: 'Praktikum 8 APG : AKU'
+author: "Qorinul Huda"
+date: "2022-10-21"
+#output: html_document
+output: rmdformats::readthedown
+---
+
+<marquee width="500" height="40">Terkadang Ambisi Tinggi dapat Menjatuhkan ke Jurang Terdalam, Lakukan versi terbaik dan Tetaplah Bersyukur</marquee>
+
+
+
+<div><img src="foto.jpeg" width="100"  alt="My Image" /></div>
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message=FALSE, warning=FALSE)
+```
+
+# _Tahapan Reduksi Data_ {.tabset .tabset-fade .tabset-pills}
+	+ Memeriksa korelasi linier antar peubah asal dan keragaman data.
+	+ Tentukan basis AKU (matriks ragam peragam atau matriks korelasi).
+	+ Menghitung akar ciri dan vektor ciri sesuai basis AKU.
+	+ Membuat kombinasi linier dari peubah asal untuk KU (Y_i)
+	+ Menghitung keragaman total data
+	+ Menetapkan jumlah komponen untuk tujuan reduksi
+	+ Kontribusi variabel terhadap komponen utamanya
+# _Penerapan 1_ {.tabset .tabset-fade .tabset-pills}
+### Library Zone
+```{r}
+library(tidyverse)
+```
+
+### FAKTOR PENENTU POLUSI
+Data dikumpulkan untuk menyelidiki faktor penentu polusi. Variabel berikut diperoleh untuk 41 kota AS:
+
+![Method AKU](utama.png)
+
+#### LOAD DATASET
+```{r}
+data1<-read.csv(file="air_pollution.csv",sep=",",row.names = 1)
+head(data1)
+```
+
+#### Melihat Matriks Korelasi
+```{r}
+round(cor(data1),digits=3)
+```
+
+* **NOTE** Biasanya dalam regresi linear berganda harus dipenuhi asumsi bahwa tidak terdapat multikolinearitas antar variabel. Tetapi dalam hal ini diperoleh $ Cor(popul,manu)=0.955$ sangat tinggi.Hal ini tentu saja menimbulkan masalah bahwa $Cov(X_1,X_2)\neq=0$
+
+* Kita dapat mengatasi hal ini dengan menggunakan PCA.
+
+#### Menentukan Komponen Utama
+* Misal terdapat matriks covarians $\Sigma$ dan memiliki nilai eigen $\lambda_1 >> \lambda_2 >> ... >>\lambda_p$ dan vektor eigen bersesuaian $e_1,e_2,e_3,...,e_p$ maka komponen utama dapat ditentukan
+* $Y_1=e_1^T X_1$
+* $Y_2=e_2^T X_2$
+* $\vdots$
+* $Y_p=e_p^T X_p$
+
+```{r}
+# SO2 dihapus karena variabel dependen
+data_polusi<-data1[,-1]
+head(data_polusi,10)
+```
+```{r}
+#Misalkan ada tambahan negatif temperature
+# Membuat Variabel negative temperature (mutate()) keperluan penelitian.
+data_polusi <- data_polusi%>%mutate(negtemp=-1*temp)
+data_polusi
+```
+```{r}
+#oleh karena temperature menjadi negatif, maka hapus variabel temperatur
+# Pilih variabel kecuali temperature
+data_polusi <- select(data_polusi,-temp)
+head(data_polusi,10)
+```
+
+#### Basis
+```{r}
+
+# Membuat Matriks Covarians
+matcov1<-cov(scale(data_polusi))
+matcov1
+# Bandingkan
+cor(data_polusi)
+#Jadi kesimpulannya : memakai basis matriks korelasi
+```
+
+
+```{r}
+# Nilai eigen matriks covarianns
+eig1<-eigen(matcov1)$values
+# Nilai vektor eigen matriks covarians
+eigvec1<-eigen(matcov1)$vectors
+print("Nilai Eigen")
+print(eig1)
+print("Vektor Eigen Bersesuaian")
+print(eigvec1)
+```
+
+#### Menentukan Nilai standar deviasi dari setiap komponen utama
+* Standar deviasi dapat ditentukan dari varians komponen utama Yi, $Var(Y_i)=\lambda_i$ maka stdev nya adalah $\sqrt{\lambda_i}$
+
+```{r}
+print("standar deviasi")
+sqrt(eig1)
+```
+
+#### Menentukan total varians
+* Total varians dapat dinyatakan $Total \space variance = Var(Y_1 )+Var(Y_2) +... +Var(Y_p)=\lambda_1 +\lambda_2 +...+\lambda_p$
+
+```{r}
+# total varians adalah jumlah eigen
+total_var<-sum(eig1)
+total_var
+```
+
+#### Menentukan proporsi varians untuk setiap komponen
+* Proporsi varians komponen utama ke i terhadap total varians dapat dituliskan sebagai berikut
+* $proporsi \space var =\frac{\lambda_i}{\lambda_1 +\lambda_2 +...+\lambda_p}$
+```{r}
+# proporsi, nilai var ke i dibagi var total
+prop_var<-eig1/total_var
+prop_var
+```
+
+#### Menentukan cumulative varians
+```{r}
+# Cumulative proporportion varians
+cumsum(prop_var)
+```
+
+#### Menentukan Tabel Loadings
+* Ide dasar adalah
+* $Y_1=e_1^T X_1$
+* $Y_2=e_2^T X_2$
+* $\vdots$
+* $Y_p=e_p^T X_p$
+
+```{r}
+varname <- colnames(data_polusi)
+loadings <- data.frame(varname,round(eigvec1,5))
+colnames(loadings)<-c("var","comp.1","comp.2","comp.3","comp.4","comp.5","comp.6")
+loadings
+```
+
+#### Alternatif Otomatis Menggunakan printcomp
+```{r}
+summary(princomp(scale(data_polusi)),loadings = TRUE)
+```
+
+```{r}
+library(FactoMineR)
+pca<-PCA(scale(data_polusi))
+```
+
+```{r}
+# Menampilkan tabel Komponen Penting
+pca$eig
+```
+
+
+```{r}
+# Menampilkan Scree Plot
+plot(prop_var,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+```
+
+
+# _Penerapan 2_ {.tabset .tabset-fade .tabset-pills}
+
+Enam variabel hematologi diukur pada 51 pekerja (Royston 1983):
+y1 = konsentrasi hemoglobin y4 = jumlah limfosit
+y2 = volume sel yang dikemas y5 = jumlah neutrofil
+y3 = jumlah sel darah putih y6 = konsentrasi timbal serum
+
+#### LOAD DATA
+```{r}
+library(readxl)
+Data <- read_excel("Data.xlsx")
+data_aku <- data.frame(Data$y1,Data$y2,Data$y3,Data$y4,Data$y5,Data$y6)
+head(data_aku,10)
+dim(Data)
+```
+####Menghitung korelasi antar variabel
+```{r}
+round(cor(data_aku), digits = 3)
+```
+
+#### Nilai dan vektor eigen basis
+```{r}
+eigen(cov(scale(data_aku)))
+```
+####Melakukan analisis komponen utama
+```{r}
+AKU <- princomp(data_aku, cor = T)
+summary(AKU,loadings = TRUE)
+```
+####korelasi nilai KU dengan nilai variabel awal
+```{r}
+KU <- AKU$scores
+KU
+```
+```{r}
+cor(data_aku,KU)
+```
+
+
+#### Menentukan Komponen utama dengan basis matriks Covarians
+```{r}
+prcompcov<-function(data){
+  cov<-cov(data)
+  eig<-eigen(cov)$values
+  eigvec<-eigen(cov)$vectors
+  std<-sqrt(eig)
+  var_tot<-sum(eig)
+  prop_var<-eig/var_tot
+  cum_prob<-cumsum(prop_var)
+ 
+  prcomp_name<-rep(0,ncol(data))
+  for ( i in 1:ncol(data)){
+     prcomp_name[i]<-paste("comp",i,sep=".")
+  }
+  
+  loadings<-data.frame(colnames(data),round(eigvec,5))
+  colnames(loadings)<-c("variabel",prcomp_name)
+  importancevar<-data.frame(rbind(std,prop_var,cum_prob))
+  rownames(importancevar)<-c("Standard deviation","Proportion of Variance","Cumulative Proportion")
+  colnames(importancevar)<-prcomp_name
+  scree<-plot(prop_var,type="o",ylab="proporsi varians yang dapat dijelaskan")
+  result<-list(importancevar,loadings,scree)
+  names(result)<-c("Importance of components:","Loadings:","scree plot")
+  return(result)
+}
+```
+
+```{r}
+#data hemolitik di skala
+prcompcov(scale(data_aku))
+```
+
+#### Menentukan komponen utama dengan basis matriks korelasi
+* $vartotal = p$
+* $proporsi\space varians =\frac{\lambda_i}{p}$
+
+```{r}
+prcompcor<-function(data){
+  cor<-cor(data)
+  p<-ncol(data)
+  eig<-eigen(cor)$values
+  eigvec<-eigen(cor)$vectors
+  std<-sqrt(eig)
+  meanvec<-colMeans(data)
+  vartot<-p
+  prop_var<-eig/vartot
+  cum_prob<-cumsum(prop_var)
+  
+  prcomp_name<-rep(0,ncol(data))
+    for ( i in 1:ncol(data)){
+       prcomp_name[i]<-paste("comp",i,sep=".")
+  }
+  loadings<-data.frame(colnames(data),round(eigvec,5))
+  colnames(loadings)<-c("variabel",prcomp_name)
+  importancevar<-data.frame(rbind(std,prop_var,cum_prob))
+  rownames(importancevar)<-c("Standard deviation","Proportion of Variance","Cumulative Proportion")
+  colnames(importancevar)<-prcomp_name
+  scree<-plot(prop_var,type="o",ylab="proporsi varians yang dapat dijelaskan")
+  result<-list(importancevar,loadings,scree)
+  names(result)<-c("Importance of components:","Loadings: ","scree plot")
+  return(result)
+}
+```
+
+```{r}
+prcompcor(data_aku)
+```
+
+* **Manakah yang lebih cocok?** Keduanya cocok karena menghasilkan hasil yang sama
+* **Berapa banyak komponen yang akan dipertahankan?** Dari importance of component terlihat bahwa hanya Komponen 1,2, dan 3 yang memiliki standar deviasi lebih dari 1, Sehingga kita bisa pertahankan komponen 1,2,3 dan abaikan komponen 4,5,6. Selain itu, karena komponen 1, 2, dan 3 juga telah memiliki proporsi varians kumulatif sebesar 85.967% maka komponen 1,2,3 bisa dipertahankan.
+
+# _Penerapan 3 Soal UAS_ {.tabset .tabset-fade .tabset-pills}
+![SOAL UAS](soal.png)
+
+### Bagian A
+
+```{r}
+matR = matrix(data=c(1,0.9,0.74,0.64,
+                     0.9,1,0.33,0.74,
+                     0.74,0.33,1,0.66,
+                     0.64,0.74,0.66,1),4,4)
+matR
+#Mendapatkan eigen value dan eigen vactor (loading)
+eig = eigen(matR)$values
+eig
+eigvec = eigen(matR)$vectors
+eigvec
+
+```
+Karena menggunakan matriks korelasi sebagai basis maka proporsi total keragaman sampel yang mampu dijelaskan oleh komponen ke –k :
+```{r}
+#mencari proporsi varoance
+p = 4
+prop_var = eig/p
+prop_var
+#proporsi kumulatif
+cumprop_var = cumsum(prop_var)
+cumprop_var
+#Membuat scree plot
+scree<-plot(prop_var,type="o",ylab="proporsi varians yang dapat dijelaskan",main="Scree Plot No 1")
+
+```
+### Bagian B
+
+```{r}
+print("Ancora Imparo")
+```
+![SOAL UAS](soal2.png)
+
+### Bagian 3
+
+![SOAL UAS](soal3.png)
+```{r}
+#Komponen 1
+(r.y1x1 = eigvec[1,1]%*%sqrt(eig[1]))
+(r.y1x2 = eigvec[2,1]%*%sqrt(eig[1]))
+(r.y1x3 = eigvec[3,1]%*%sqrt(eig[1]))
+(r.y1x4 = eigvec[4,1]%*%sqrt(eig[1]))
+
+#Komponen 2
+(r.y2x1 = eigvec[1,2]%*%sqrt(eig[2]))
+(r.y2x2 = eigvec[2,2]%*%sqrt(eig[2]))
+(r.y2x3 = eigvec[3,2]%*%sqrt(eig[2]))
+(r.y2x4 = eigvec[4,2]%*%sqrt(eig[2]))
+
+```
+
+# _Penerapan 4 PPT_ {.tabset .tabset-fade .tabset-pills}
+
+### Soal 1
+
+![](1.png)
+
+```{r}
+#X1 = % DI SEKTOR INDUSTRI
+#X2 = % DI SEKTOR JASA PERORANGAN
+#X3 = % DI SEKTOR KEMASYARAKATAN
+#n=26 KOTA
+#p=3 variabel
+#input nilai :
+cov <- matrix(c(49.109, 6.535, 7.379, 6.535, 20.933, 17.879, 7.379, 17.879, 46.643),3,3,byrow = T)
+cov
+miu <- c(27.008, 12.958, 20.023)
+miu
+eig.r=eigen(cov)
+eig.r
+nilai_eig=eigen(cov)$values
+sum_eig = sum(nilai_eig)
+```
+```{r}
+#Proporsi keragaman
+prop = nilai_eig/sum_eig
+prop
+kumulatif = cumsum(prop)
+kumulatif
+#Scree plot
+#Cara 1
+plot(prop,type="o",ylab="Proporsi varians yang dapat dijelaskan")
+
+#Cara 2
+library(ggplot2)
+peluang=cbind(prop)
+qplot(c(1:3),peluang)+
+  geom_line()+
+  xlab("Komponen Utama")+
+  ylab("Nilai Eigen")+
+  ggtitle("Scree Plot")
+
+```
+```{r}
+#Jika mau dirubah ke matriks korelasi (terstandarisasi)
+Soal1 <- princomp(cov, cor = T)
+summary(Soal1,loadings = TRUE)
+```
+```{r}
+#Mencari korelasi dgn variabel awal :
+#korelasi komponen 1 untuk matrika R
+ry1x1<-eig.r$vectors[1,1]*sqrt(eig.r$values[1])/sqrt(cov[1,1])
+ry1x1
+ry1x2<-eig.r$vectors[2,1]*sqrt(eig.r$values[1])/sqrt(cov[2,2])
+ry1x2
+ry1x3<-eig.r$vectors[3,1]*sqrt(eig.r$values[1])/sqrt(cov[3,3])
+ry1x3
+```
+### SOal 2
+
+![Cuplikan Data](3.png)
+
+![](2.png)
+```{r}
+Data <- read.csv("trackrecord.csv")
+head(Data,10)
+Data = Data[,-1]
+summary(Data)
+```
+```{r}
+#Matriks korelasi
+round(cor(Data), digits = 3)
+
+#nilai eigen dan vektor eigen
+eig_no2<-eigen(cor(Data))
+eig_no2
+
+```
+```{r}
+#Analisis komponen utama
+prcompcor(Data)
+#Bandingkan
+AKU2 <- princomp(Data, cor = T)
+summary(AKU2,loadings = TRUE)
+```
+
+![](4.png)
+
+![](5.png)
